@@ -15,45 +15,69 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::process::exit(1);
     }
 
-    let files = &args[1..];
+    let mut recursive = false;
+    let mut files: Vec<String> = Vec::new();
+    for arg in &args[1..] {
+        match arg.as_str() {
+            "-r" | "--recursive" => recursive = true,
+            other => files.push(other.to_string()),
+        }
+    }
+
+    if files.is_empty() {
+        eprintln!("No files or directories provided.");
+        std::process::exit(1);
+    }
 
     let mut clipboard = Clipboard::new()?;
     let mut total: String = String::new();
 
     for file in files {
-        let file_path = Path::new(file);
+        let file_path = Path::new(&file);
         if !file_path.exists() {
-            eprintln!("Error reading {}", file);
+            eprintln!("Error: path does not exist: {}", file_path.display());
             continue;
         }
-        if file_path.is_file() {
-            let content = read_to_string(file_path)
-                .map_err(|e| format!("Failed to read file {}: {}", file_path.display(), e))?;
-            total.push_str(&content);
-        } else if file_path.is_dir() {
-            for entry_result in read_dir(file_path)? {
-                let entry = match entry_result {
-                    Ok(e) => e,
-                    Err(e) => {
-                        eprintln!(
-                            "Failed to read directory entry in {}: {}",
-                            file_path.display(),
-                            e
-                        );
-                        continue;
-                    }
-                };
+        process_path(file_path, recursive, &mut total)?;
+    }
+
+    clipboard.set_text(total)?;
+    Ok(())
+}
+
+fn process_path(path: &Path, recursive: bool, total: &mut String) -> Result<(), Box<dyn Error>> {
+    if path.is_file() {
+        match read_to_string(path) {
+            Ok(content) => total.push_str(&content),
+            Err(e) => eprintln!("Failed to read file {}: {}", path.display(), e),
+        }
+    } else if path.is_dir() {
+        process_dir(path, recursive, total)?;
+    }
+    Ok(())
+}
+
+fn process_dir(dir: &Path, recursive: bool, total: &mut String) -> Result<(), Box<dyn Error>> {
+    for entry_result in read_dir(dir)? {
+        match entry_result {
+            Ok(entry) => {
                 let entry_path = entry.path();
                 if entry_path.is_file() {
                     match read_to_string(&entry_path) {
                         Ok(content) => total.push_str(&content),
-                        Err(e) => eprintln!("Failed to read file {}: {}", entry_path.display(), e),
+                        Err(e) => {
+                            eprintln!("Failed to read file {}: {}", entry_path.display(), e)
+                        }
                     }
+                } else if entry_path.is_dir() && recursive {
+                    process_dir(dir, recursive, total)?;
                 }
+            }
+            Err(e) => {
+                eprintln!("Failed to read directory entry in {}: {}", dir.display(), e);
+                continue;
             }
         }
     }
-
-    clipboard.set_text(total)?;
     Ok(())
 }
