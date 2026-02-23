@@ -15,11 +15,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::process::exit(1);
     }
 
+    let mut clipboard = Clipboard::new()?;
+
     let mut recursive = false;
     let mut files: Vec<String> = Vec::new();
     for arg in &args[1..] {
         match arg.as_str() {
             "-r" | "--recursive" => recursive = true,
+            "-c" | "--clean" => {
+                clipboard.clear()?;
+                return Ok(());
+            }
             other => files.push(other.to_string()),
         }
     }
@@ -29,7 +35,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::process::exit(1);
     }
 
-    let mut clipboard = Clipboard::new()?;
     let mut total: String = String::new();
 
     for file in files {
