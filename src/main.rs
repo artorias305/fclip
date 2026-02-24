@@ -23,42 +23,27 @@ struct Cli {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<String> = args().collect();
-
-    if args.len() < 2 {
-        eprintln!("Usage: {} <file_or_dir> ...", args[0]);
-        std::process::exit(1);
-    }
-
+    let cli = Cli::parse();
     let mut clipboard = Clipboard::new()?;
 
-    let mut recursive = false;
-    let mut files: Vec<String> = Vec::new();
-    for arg in &args[1..] {
-        match arg.as_str() {
-            "-r" | "--recursive" => recursive = true,
-            "-c" | "--clean" => {
-                clipboard.clear()?;
-                return Ok(());
-            }
-            other => files.push(other.to_string()),
-        }
+    if cli.clean {
+        clipboard.clear()?;
+        return Ok(());
     }
 
-    if files.is_empty() {
+    if cli.files.is_empty() {
         eprintln!("No files or directories provided.");
         std::process::exit(1);
     }
 
-    let mut total: String = String::new();
+    let mut total = String::new();
 
-    for file in files {
-        let file_path = Path::new(&file);
-        if !file_path.exists() {
-            eprintln!("Error: path does not exist: {}", file_path.display());
+    for file in cli.files {
+        if !file.exists() {
+            eprintln!("Error: path does not exist: {}", file.display());
             continue;
         }
-        process_path(file_path, recursive, &mut total)?;
+        process_path(&file, cli.recursive, &mut total)?;
     }
 
     clipboard.set_text(total)?;
