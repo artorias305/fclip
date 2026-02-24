@@ -2,10 +2,25 @@ use std::{
     env::args,
     error::Error,
     fs::{read_dir, read_to_string},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use arboard::Clipboard;
+use clap::{Parser, ValueEnum};
+
+#[derive(Parser)]
+#[command(name = "fclip")]
+#[command(about = "Copy file contents to clipboard", long_about = None)]
+struct Cli {
+    #[arg(value_name = "FILE_OR_DIR")]
+    files: Vec<PathBuf>,
+
+    #[arg(short, long)]
+    recursive: bool,
+
+    #[arg(short, long)]
+    clean: bool,
+}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = args().collect();
